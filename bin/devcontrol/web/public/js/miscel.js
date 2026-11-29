@@ -4,6 +4,53 @@
     a very simple Home Automation app.
 */
 
+export var CUSTOM_ITEMS = [];
+
+export function set_custom_items(x){
+    CUSTOM_ITEMS = x
+}
+
+
+// Aux to schedule cell text
+function sched_dict_2_string( d ){
+
+    //  d = {
+    //      "switch_off": "00  11  02   * * *",
+    //      "switch_on": ""                     // this will be discarded
+    //  }
+
+    // Convert to array and  filer empty values
+    const resultados = Object.entries(d)
+      .filter(([_, val]) => val.trim() !== "") // discarded if empty
+      .map(([key, cronValue]) => {
+
+        const parts = cronValue.trim().split(/\s+/);
+        const action = key.split('_')[1].toUpperCase();
+
+        // Logic for 6 parts (sec min hour ...) or 5 parts (min hour ...)
+        let timeStr, remaining;
+
+        if (parts.length >= 6) {
+          // 00(sec) 11(min) 02(hour) -> 02:11
+          timeStr = `${parts[2]}:${parts[1]}`;
+          remaining = parts.slice(3).join(" ");
+        } else {
+          // 11(min) 02(hour) -> 02:11
+          timeStr = `${parts[1]}:${parts[0]}`;
+          remaining = parts.slice(2).join(" ");
+        }
+
+        return `${action}: ${timeStr} ${remaining}`;
+      });
+
+    let txt = '';
+    resultados.forEach(res => {
+        txt += res + '\n';
+    });
+
+    return txt;
+}
+
 
 // Check if `x` is a non void object, e.g. a dictionary
 export function isPlainObject(x) {
@@ -73,13 +120,17 @@ export async function try_connection() {
 export function display_warning_and_hide_sections(yes=false, msg=null, isTimeout=false){
 
     const warningDiv = document.getElementById("div_warnings");
-    const sections = ["div_wol", "div_plugs", "div_scripts", "div_zigbees", "div_status_daemons"];
+
+    // Recopila todos los id de los divs del body
+    let div_ids = Array.from(document.body.querySelectorAll("div[id]"), (div) => div.id);
+    // ignorando "div_warnings"
+    div_ids = div_ids.filter((item) => item !== "div_warnings");
 
     if (yes){
         console.log(msg);
 
         warningDiv.style.display = 'block';
-        //sections.forEach(id => document.getElementById(id).style.display = 'none');
+        //divs.forEach(id => document.getElementById(id).style.display = 'none');
 
         warningDiv.className = 'warning_box_error';
 
@@ -99,12 +150,18 @@ export function display_warning_and_hide_sections(yes=false, msg=null, isTimeout
     }else{
 
         warningDiv.style.display = 'none';
-        sections.forEach(id => document.getElementById(id).style.display = 'block');
+        div_ids.forEach(div_id => {
+            const div = document.getElementById(div_id);
+            // si hay botones en el div, lo muestra
+            if ( div.querySelector("button") ) {
+                div.style.display = 'block';
+            }
+        });
     }
 }
 
 
-export function btn_color(btn, color=null){
+export function btn_color(btn, color=''){
     //        color                         button
     //                          border      font    background
     //
@@ -139,12 +196,7 @@ export function btn_color(btn, color=null){
 }
 
 
-export async function make_section(div_id, section_title, section_items, btn_handler){
-
-    if ( ! section_items || ! isPlainObject(section_items) ){
-        console.error(`Error in ${div_id}, not a valid objet:`, section_items);
-        return;
-    }
+export async function prepare_section(div_id, section_title){
 
     let table   = document.createElement("table");
     table.id = div_id.replace('div', 'table');
@@ -155,97 +207,97 @@ export async function make_section(div_id, section_title, section_items, btn_han
     let h_title_cell = hrow.insertCell();
     let h_info_cell  = hrow.insertCell();
 
-    h_title_cell.innerHTML = section_title;
+    // no mostramos título de secciones, es engorroso
+    //h_title_cell.innerHTML = section_title;
     h_info_cell.innerHTML = ''
 
-    for (const item in section_items) {
+    document.getElementById(div_id).appendChild(table);
+    document.getElementById(div_id).style.display = 'none';
+}
 
-        let row = tbody.insertRow();
 
-        let butn_cell = row.insertCell();
-        butn_cell.className = 'device_cell';
+export async function make_button(div_id, type_of_item, item, props, btn_handler) {
 
-        let info_cell = row.insertCell();
-        info_cell.className = 'info_cell';
-        info_cell.id = 'info_' + item;
-
-        let btn = document.createElement('button');
-        btn.type = "button";
-        btn.className = "ctrl_button";
-        // example 'bt_Amplifier'
-        btn.id = 'bt_' + item;
-        btn.innerHTML = item;
-        btn.addEventListener('click', btn_handler);
-
-        butn_cell.appendChild(btn);
-
-        // display Zigbees schedule
-        if ( div_id == 'div_zigbees' ){
-
-            const schedules = section_items[item].schedule;
-
-            const sched_str = sched_dict_2_string( schedules );
-
-            info_cell.innerHTML = sched_str;
-
+    // Skip any item having a defined 'ui_position'
+    // except for those inside the 'custom' div
+    if ( div_id != 'custom' ) {
+        if (props.ui_position) {
+            console.log('(make_button) skip positional button:', item)
+            return;
         }
+        console.log('(make_button)', item)
 
-        // display plug device schedule
-        if (div_id == 'div_plugs'){
-
-            const schedules = await send_cmd( 'plug {"target": "' + item + '", "command": "schedule", "schedule": "nice_list"}' );
-
-            if ( Array.isArray(schedules) ){
-
-                for (const s of schedules) {
-                    info_cell.innerHTML += s[1].padEnd(3, ' ').replace(' ', '&nbsp;') + ' ' + s[0] + '<br>';
-                }
-
-            }else{
-                info_cell.innerHTML += '--'
-            }
-        }
+    }else{
+        console.log('(make_button) positional button',  props.ui_position, item)
     }
 
-    document.getElementById(div_id).appendChild(table)
-}
+    const table = document.getElementById('table_' + div_id)
+    const tbody = table.querySelector("tbody");
 
+    let row = tbody.insertRow();
 
-function sched_dict_2_string( d ){
+    let butn_cell = row.insertCell();
+    butn_cell.className = 'device_cell';
 
-    //  d = {
-    //      "switch_off": "00  11  02   * * *",
-    //      "switch_on": ""                     // this will be discarded
-    //  }
+    let info_cell = row.insertCell();
+    info_cell.className = 'info_cell';
+    info_cell.id = 'info_' + item;
 
-    // Convert to array and  filer empty values
-    const resultados = Object.entries(d)
-      .filter(([_, val]) => val.trim() !== "") // discarded if empty
-      .map(([key, cronValue]) => {
+    let btn = document.createElement('button');
+    btn.type = "button";
+    btn.className = "ctrl_button";
+    btn.id = 'bt_' + item;
+    btn.innerHTML = item;
+    btn.addEventListener('click', btn_handler);
 
-        const parts = cronValue.trim().split(/\s+/);
-        const action = key.split('_')[1].toUpperCase();
+    butn_cell.appendChild(btn);
 
-        // Logic for 6 parts (sec min hour ...) or 5 parts (min hour ...)
-        let timeStr, remaining;
+    // display Zigbees schedule
+    if ( type_of_item.includes('zigbee') ){
 
-        if (parts.length >= 6) {
-          // 00(sec) 11(min) 02(hour) -> 02:11
-          timeStr = `${parts[2]}:${parts[1]}`;
-          remaining = parts.slice(3).join(" ");
-        } else {
-          // 11(min) 02(hour) -> 02:11
-          timeStr = `${parts[1]}:${parts[0]}`;
-          remaining = parts.slice(2).join(" ");
+        const schedules = props.schedule;
+
+        let sched_str = sched_dict_2_string( schedules );
+        sched_str = sched_str.replace('\n', '<br>')
+
+        info_cell.innerHTML = sched_str;
+    }
+
+    // display plug device schedule
+    if ( type_of_item.includes('plug') ){
+
+        const schedules = await send_cmd( 'plug {"target": "' + item + '", "command": "schedule", "schedule": "nice_list"}' );
+
+        if ( Array.isArray(schedules) ){
+
+            for (const s of schedules) {
+                info_cell.innerHTML += s[1].padEnd(3, ' ').replace(' ', '&nbsp;') + ' ' + s[0] + '<br>';
+            }
+
+        }else{
+            info_cell.innerHTML += '--'
         }
-
-        return `${action}: ${timeStr} ${remaining}`;
-      });
-
-    let txt = '';
-    resultados.forEach(res => {
-        txt += res + '\n';
-    });
-
-    return txt;
+    }
 }
+
+
+export async function make_custom_buttons(){
+
+    console.log('-------- Making CUSTOM buttons ...')
+
+    for (const x of CUSTOM_ITEMS) {
+        make_button('custom', x.type_of_item, x.item, x.props, x.btn_handler)
+    }
+}
+
+
+export async function make_buttons(type_of_items, items, btn_handler){
+
+    console.log('-------- Making buttons:', type_of_items)
+
+    for ( const [item, props] of Object.entries(items) ) {
+        const div_id = type_of_items
+        make_button(div_id, type_of_items, item, props, btn_handler)
+    }
+}
+
