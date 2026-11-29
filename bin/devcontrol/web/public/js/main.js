@@ -85,19 +85,6 @@ async function do_wol(event){
 }
 
 
-async function fill_in_wol_buttons(wol_devices) {
-    // Usamos wol_devices (el parámetro), no la variable global DEVICES
-
-    const title = 'Wake On LAN PCs';
-    // Leave the title blank
-    await mc.make_section('div_wol', '', wol_devices, do_wol);
-
-    for (const wol_id in wol_devices){
-        WOL_REFRESH_COUNT[wol_id] = 0;
-    }
-}
-
-
 function wol_refresh(){
 
     for (const dev_id in DEVICES.wol) {
@@ -175,13 +162,6 @@ async function do_plug_toggle(event){
 }
 
 
-async function fill_in_plug_buttons(plugs_data) {
-    const title = 'Smart Plugs';
-    // Leave the title blank
-    await mc.make_section('div_plugs', '', plugs_data, do_plug_toggle);
-}
-
-
 function plugs_refresh(){
 
     for (const dev_id in DEVICES.plugs) {
@@ -223,13 +203,6 @@ async function do_script(event){
 
     // Button to gray until refresh
     btn.style.borderColor = 'darkgray';
-}
-
-
-async function fill_in_scripts_buttons(scripts_data) {
-    const title = 'Scripts';
-    // Leave the title blank
-    await mc.make_section('div_scripts', '', scripts_data, do_script);
 }
 
 
@@ -319,13 +292,6 @@ async function do_zigbee(event){
 }
 
 
-async function fill_in_zigbee_buttons(zigbees_data) {
-    const title = 'Zigbee lights';
-    // Leave the title blank
-    await mc.make_section('div_zigbees', '', zigbees_data, do_zigbee);
-}
-
-
 function zigbees_refresh(){
 
     for (const dev_id in DEVICES.zigbees) {
@@ -357,14 +323,6 @@ function zigbees_refresh(){
 
 
 // STATUS DAEMONS
-async function fill_in_st_daemons_buttons(st_daemons_data) {
-
-    const title = 'Other devices';
-    // Leave the title blank
-    await mc.make_section('div_status_daemons', '', st_daemons_data, null);
-}
-
-
 function st_daemons_refresh(){
 
     for (const sd_id in ST_DAEMONS) {
@@ -487,7 +445,7 @@ async function startApp() {
     }
 
     if (! UI_INITIALIZED) {
-        const success = await setupSystem();
+        const success = await do_initialize_UI();
         if (!success) {
             setTimeout(startApp, 5000);
             return;
@@ -498,28 +456,112 @@ async function startApp() {
 }
 
 
-async function setupSystem() {
+async function do_initialize_UI() {
+
+    function read_ui_positions() {
+
+        function update_ui_positions(item_type, items) {
+
+            let btn_handler = null;
+            if ( item_type.includes('wol') ){
+                btn_handler = do_wol;
+            }else if ( item_type.includes('plug') ){
+                btn_handler = do_plug_toggle;
+            }else if ( item_type.includes('script') ){
+                btn_handler = do_script;
+            }else if ( item_type.includes('zigbee') ){
+                btn_handler = do_zigbee;
+            }
+
+            for ( const [item, props] of Object.entries(items) ) {
+
+                const ui_position = props.ui_position
+
+                if (ui_position) {
+                    ui_positions.push({
+                        'item':         item,
+                        'type_of_item': item_type,
+                        'props':        props,
+                        'ui_position':  ui_position,
+                        'btn_handler':  btn_handler
+                    });
+                }
+            }
+        }
+
+        let ui_positions = [];
+
+        // 1. DEVICES tiene varios tipos: wol, plugs, zegbbes
+        // tipos de device válidos
+        const d_types = ['wol', 'plugs', 'zigbees'];
+        for ( const [d_type, items] of Object.entries(DEVICES) ) {
+
+            if ( d_types.includes(d_type) ){
+                update_ui_positions(d_type, items)
+            }
+        }
+        // 2. SCRIPTS
+        update_ui_positions('scripts', SCRIPTS)
+        // 3. STATUS_DAEMONS
+        update_ui_positions('st_daemons', ST_DAEMONS)
+
+        // Hay que ordenarla, ejemplo
+        //  [
+        //      ["altavoces FIRtro salón", 11],
+        //      ["altavoces terraza", 14],
+        //      ["LUCES Billy estudio", 2],
+        //      ["altavoces estudio", 12],
+        //      ["altavoces dormitorio", 13]
+        //  ]
+
+
+        ui_positions.sort((a, b) => a.ui_position - b.ui_position);
+
+        mc.set_custom_items( ui_positions);
+
+        console.log('CUSTOM ITEMS', mc.CUSTOM_ITEMS);
+    }
+
+
     try {
 
         DEVICES     = await mc.send_cmd('get_config {"section": "devices"}');
         SCRIPTS     = await mc.send_cmd('get_config {"section": "scripts"}');
         ST_DAEMONS  = await mc.send_cmd('get_config {"section": "status_daemons"}');
+
         const conf  = await mc.send_cmd('get_config {"section": "refresh"}');
 
-        if (!mc.isPlainObject(DEVICES) || !mc.isPlainObject(SCRIPTS)) {
+        if ( !mc.isPlainObject(DEVICES)   ||
+             !mc.isPlainObject(SCRIPTS)   ||
+             !mc.isPlainObject(ST_DAEMONS) ) {
             throw new Error("Bad config data");
         }
+        console.log('DEVICES:',     DEVICES);
+        console.log('SCRIPTS:',     SCRIPTS);
+        console.log('ST_DAEMONS:',  ST_DAEMONS);
 
-        REFRESH_INTERVAL = conf.polling_interval || 5;
+        read_ui_positions();
 
-        await fill_in_wol_buttons(DEVICES.wol);
-        await fill_in_plug_buttons(DEVICES.plugs);
-        await fill_in_zigbee_buttons(DEVICES.zigbees);
-        await fill_in_scripts_buttons(SCRIPTS);
-        await fill_in_st_daemons_buttons(ST_DAEMONS);
+        REFRESH_INTERVAL = conf.web_polling_interval || 5;
+
+        await mc.prepare_section('div_custom', 'Custom');
+        await mc.prepare_section('div_zigbees', 'Zigbees');
+        await mc.prepare_section('div_wol', 'WoL');
+        await mc.prepare_section('div_plugs', 'Plugs');
+        await mc.prepare_section('div_scripts', 'Scripts');
+        await mc.prepare_section('div_status_daemons', 'Status Daemons');
+
+        await mc.make_buttons('wol', DEVICES.wol, do_wol);
+        for (const wol_id in DEVICES.wol){
+            WOL_REFRESH_COUNT[DEVICES.wol] = 0;
+        }
+        await mc.make_buttons('plugs', DEVICES.plugs, do_plug_toggle);
+        await mc.make_buttons('zigbees', DEVICES.zigbees, do_zigbee);
+        await mc.make_buttons('scripts', SCRIPTS, do_script);
+        await mc.make_buttons('status_daemons', ST_DAEMONS, null);
+        await mc.make_custom_buttons();
 
         UI_INITIALIZED = true;
-
         return true;
 
     } catch (error) {
