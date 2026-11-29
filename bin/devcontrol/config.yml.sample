@@ -28,10 +28,16 @@ devices:
     # PCs and its MAC addresses to sent Wake on LAN magic packets
     wol:
         # button label
+        
         Media PC:
             mac:    90:2b:34:5c:12:34
+            # OPTIONAL: custom user interface position for this item,
+            #           if not defined the UI position will be as listed here
+            ui_position:    1
+
         Audio PC:
             mac     90:2b:34:5c:56:78
+            ui_position:    2
 
     # Smart plugs to switch on/off
     plugs:
