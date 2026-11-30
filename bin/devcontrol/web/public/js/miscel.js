@@ -25,6 +25,7 @@ function sched_dict_2_string( d ){
       .map(([key, cronValue]) => {
 
         const parts = cronValue.trim().split(/\s+/);
+        // switch_on / switch_off ---> ON / OFF
         const action = key.split('_')[1].toUpperCase();
 
         // Logic for 6 parts (sec min hour ...) or 5 parts (min hour ...)
@@ -43,12 +44,20 @@ function sched_dict_2_string( d ){
         return `${action}: ${timeStr} ${remaining}`;
       });
 
-    let txt = '';
-    resultados.forEach(res => {
-        txt += res + '\n';
+    // Si hay varios a la misma hora (por ejemplo los zigbees están
+    // reiterados), entonces nos quedamos con el primero
+    let unicos = [];
+    let tmp = '';
+    //
+    resultados.forEach(resultado => {
+        const modo_hora = resultado.slice(0,7);
+        if ( ! unicos.includes(modo_hora) ) {
+            unicos.push(modo_hora);
+            tmp += resultado + '\n';
+        }
     });
 
-    return txt;
+    return tmp;
 }
 
 
@@ -217,6 +226,9 @@ export async function prepare_section(div_id, section_title){
 
 
 export async function make_button(div_id, type_of_item, item, props, btn_handler) {
+    //
+    // Generates a button + info cell
+    //
 
     // Skip any item having a defined 'ui_position'
     // except for those inside the 'custom' div
