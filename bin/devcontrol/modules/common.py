@@ -9,6 +9,7 @@
 
 import  os
 import  sys
+import  threading
 import  yaml
 import  json
 from    time        import strftime, sleep, time
@@ -31,6 +32,17 @@ STATUSPATH  = f'{_MY_DIR}/../.status'
 CONFIG      = {}
 
 
+def config_update_loop():
+
+    global CONFIG
+
+    while True:
+        tmp = read_config()
+        if tmp and isinstance(tmp, dict):
+            CONFIG = tmp
+        sleep(5)
+
+
 def init():
     """ You must call this from the main program after import common,
         BUT DO NOT call this inside this module.
@@ -42,12 +54,14 @@ def init():
         then __main__ will do it for you, se below.
     """
 
-    global CONFIG, STATUS
+    global STATUS, CONFIG
 
     if not os.path.isdir(LOGDIR):
         os.mkdir(LOGDIR)
 
     CONFIG = read_config()
+    jc = threading.Thread(target=config_update_loop)
+    jc.start()
 
     print(f'{Fmt.BOLD}{Fmt.BLUE}\n------------ CONFIG:{Fmt.END}')
     print(f'{Fmt.BLUE}{ json.dumps(CONFIG, indent=2) }\n{Fmt.END}')
@@ -184,7 +198,6 @@ def read_config():
 
         if 'status_daemons' not in config:
             config["status_daemons"] = {}
-
 
     except Exception as e:
         print(f'(devcontrol) ERROR reading {CFGPATH}: {str(e)}')
@@ -410,7 +423,6 @@ def dump_zigbees_schedule_to_crontab(simulate=True):
 
         return all(results)
 
-    CONFIG = read_config()
 
     my_cron = crontool.get_cron()
     print(f'{Fmt.MAGENTA}\n(common) dump zigbee to crontab ---- ORIGINAL:')
