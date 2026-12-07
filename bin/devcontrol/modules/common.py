@@ -7,8 +7,9 @@
 """ common functions
 """
 
-import  os
 import  sys
+import  os
+from    pathlib     import Path
 import  threading
 import  yaml
 import  json
@@ -23,24 +24,15 @@ import  zigbees
 import  status_daemons
 import  crontool
 
-_MY_DIR      = os.path.dirname(__file__)
+_MY_DIR     = os.path.dirname(__file__)
 
 LOGDIR      = f'{_MY_DIR}/../log'
 LOGPATH     = f'{LOGDIR}/devcontrol.log'
-CFGPATH     = f'{_MY_DIR}/../config.yml'
+CFGPATH     = Path(__file__).resolve().parent.parent / "config.yml"
 STATUSPATH  = f'{_MY_DIR}/../.status'
 CONFIG      = {}
 
-
-def config_update_loop():
-
-    global CONFIG
-
-    while True:
-        tmp = read_config()
-        if tmp and isinstance(tmp, dict):
-            CONFIG = tmp
-        sleep(5)
+_LOCK       = threading.Lock()
 
 
 def init():
@@ -59,7 +51,7 @@ def init():
     if not os.path.isdir(LOGDIR):
         os.mkdir(LOGDIR)
 
-    CONFIG = read_config()
+    CONFIG = config_read()
     jc = threading.Thread(target=config_update_loop)
     jc.start()
 
@@ -69,90 +61,66 @@ def init():
     STATUS = { 'wol': {}, 'plugs': {}, 'scripts': {}, 'zigbees': {}, 'status_daemons': {} }
 
 
-def is_integer(string):
-    try:
-        int(string)
-        return True
-    except:
-        return False
-
-
-def get_now_iso():
-    """ ISO with (Z)ulu for Javascript: 2026-03-10T13:14:15Z
-    """
-    now = datetime.now(timezone.utc)
-    return now.strftime('%Y-%m-%dT%H:%M:%SZ')
-
-
-def clamp(n, minn=0, maxn=10):
-    return max(minn, min(n, maxn))
-
-
-def do_log(txt):
-    with open(LOGPATH, 'a') as f:
-        f.write(f'{get_now_iso()}; {txt}\n')
-
-
-def get_section(section):
-    """ This is for web clients. We only allow to get config data
-        for devices, scripts or the refresh.web_polling_interval
+def config_update_loop(period=5):
+    """ this called once and threaded
     """
 
-    res = {}
+    global CONFIG
 
-    if section in ['devices', 'scripts', 'status_daemons']:
-        res = CONFIG.get(section, {})
+    last_config_time: int | None = None
 
-    elif section == 'refresh':
-        # web frontend resfres interval
-        res['web_polling_interval'] = CONFIG.get('refresh').get('web_polling_interval', 3)
-
-    return res
-
-
-def get_zname_scenes(zname):
-    """ get_zname_scenes('salon_libreria')
-        Out[3]: [{'id': 0, 'name': 'off'}, {'id': 1, 'name': 'on'}]
-    """
-
-    def group_scenes(group):
-        return group.get('scenes', [])
-
-
-    def device_scenes(device):
-        """ this is more complex than group scenes
-        """
-        scenes = []
+    while True:
 
         try:
-            for k, v in device.get('endpoints', {}).items():
-                tmp = v.get('scenes')
-                if tmp:
-                    scenes = tmp
-                    break
+            curr_config_time = CFGPATH.stat().st_mtime_ns
 
         except Exception as e:
-            print(f'{Fmt.RED}(common.get_zname_scenes) ERROR: {e}{Fmt.END}')
-
-        return scenes
-
-
-    scenes = []
-
-    if zigbees.z.is_group(zname):
-        z_found = next((x for x in zigbees.z.GROUPS  if x['friendly_name'] == zname), None)
-        if z_found:
-            scenes = group_scenes(z_found)
-
-    else:
-        z_found = next((x for x in zigbees.z.DEVICES if x['friendly_name'] == zname), None)
-        if z_found:
-            scenes = device_scenes(z_found)
-
-    return scenes
+            print(f'{Fmt.BOLD}ERROR reading stats from config.yml: {e}{Fmt.END}')
+            sleep(period)
+            continue
 
 
-def read_config():
+        if last_config_time is None or curr_config_time != _last_config_time:
+            tmp = config_read()
+            if tmp and isinstance(tmp, dict):
+                CONFIG = tmp
+            else:
+                print(f'{Fmt.BOLD}ERROR reading config.yml{Fmt.END}')
+
+        sleep(period)
+
+
+def config_read():
+    """ Read config.yml
+        Returns a dictionary with a few tweaks
+
+        (i) CONFIG is not processed here
+    """
+
+    def complete_sections():
+
+        if 'devices' not in config:
+            config["devices"] = {
+                'plugs':    {},
+                'wol':      {},
+                'zigbees':  {}
+            }
+
+        if 'wol' not in config["devices"]:
+            config["devices"]["wol"] = {}
+
+        if 'plugs' not in config["devices"]:
+            config["devices"]["plugs"] = {}
+
+        if 'zigbees' not in config["devices"]:
+            config["devices"]["zigbees"] = {}
+
+        if 'scripts' not in config:
+            config["scripts"] = {}
+
+        if 'status_daemons' not in config:
+            config["status_daemons"] = {}
+
 
     def refactor_zegbee_items():
 
@@ -175,69 +143,69 @@ def read_config():
                 config["devices"]["zigbees"][k]["is_group"] = False
 
 
-    config = {  'devices':  { 'plugs':{}, 'wol':{} },
+    def fix_status_responses():
+        """ Script status responses allow space or comma separated values
+        """
+
+        for script, values in config["scripts"].items():
+
+            if 'responses' in values and values["responses"]:
+
+                tmp = values["responses"]
+
+                if type(tmp) == str:
+                    if ',' in tmp:
+                        tmp = [ x.strip() for x in tmp.split(',') ]
+                    else:
+                        tmp = tmp.split()
+
+                elif type(tmp) != list:
+                    raise Exception(f'Bad responses values in {script}')
+
+                config["scripts"][script]["responses"] = tmp
+
+
+    def fix_intervals():
+
+        # Backend update interval 3...10 seconds, default 5.
+        tmp = config["refresh"].get("backend_update_interval", 5)
+        if tmp < 3:
+            print(f'{Fmt.RED}(common) `backend_update_interval` forced to minimum 3 seconds.{Fmt.END}')
+        elif tmp > 30:
+            print(f'{Fmt.RED}(common) `backend_update_interval` forced to maximun 10 seconds.{Fmt.END}')
+        config["refresh"]["backend_update_interval"] = min(max(3, tmp), 10)
+
+        # Web client polling interval 2...10 seconds, default 3.
+        tmp = config["refresh"].get("web_polling_interval", 3)
+        if tmp < 3:
+            print(f'{Fmt.RED}(common) `web_polling_interval` forced to minimum 2 seconds.{Fmt.END}')
+        elif tmp > 30:
+            print(f'{Fmt.RED}(common) `web_polling_interval` forced to maximun 10 seconds.{Fmt.END}')
+        config["refresh"]["web_polling_interval"] = min(max(2, tmp), 10)
+
+
+    config = {  'devices':  {
+                    'plugs':    {},
+                    'wol':      {},
+                    'zigbees':  {}
+                },
                 'scripts':  {},
                 'status_daemons': {}
              }
 
     try:
-        with open(CFGPATH, 'r') as f:
-            config = yaml.safe_load(f)
+        # For a safe reading
+        with _LOCK:
+            with open(CFGPATH, 'r') as f:
+                config = yaml.safe_load(f)
 
-        if 'wol' not in config["devices"]:
-            config["devices"]["wol"] = {}
-
-        if 'plugs' not in config["devices"]:
-            config["devices"]["plugs"] = {}
-
-        if 'zigbees' not in config["devices"]:
-            config["devices"]["zigbees"] = {}
-
-        if 'scripts' not in config:
-            config["scripts"] = {}
-
-        if 'status_daemons' not in config:
-            config["status_daemons"] = {}
+        complete_sections()
+        refactor_zegbee_items()
+        fix_status_responses()
+        fix_intervals()
 
     except Exception as e:
-        print(f'(devcontrol) ERROR reading {CFGPATH}: {str(e)}')
-
-    # Refactor the Zegbbe items
-    refactor_zegbee_items()
-
-    # Script status responses allow space or comma separated values
-    for script, values in config["scripts"].items():
-
-        if 'responses' in values and values["responses"]:
-
-            tmp = values["responses"]
-
-            if type(tmp) == str:
-                if ',' in tmp:
-                    tmp = [ x.strip() for x in tmp.split(',') ]
-                else:
-                    tmp = tmp.split()
-
-            elif type(tmp) != list:
-                raise Exception(f'Bad responses values in {script}')
-
-            config["scripts"][script]["responses"] = tmp
-
-    # Backend update interval 3...10 seconds, default 5.
-    tmp = config["refresh"].get("backend_update_interval", 5)
-    if tmp < 3:
-        print(f'{Fmt.RED}(common) `backend_update_interval` forced to minimum 3 seconds.{Fmt.END}')
-    elif tmp > 30:
-        print(f'{Fmt.RED}(common) `backend_update_interval` forced to maximun 10 seconds.{Fmt.END}')
-    config["refresh"]["backend_update_interval"] = min(max(3, tmp), 10)
-
-    # Web client polling interval 2...10 seconds, default 3.
-    tmp = config["refresh"].get("web_polling_interval", 3)
-    if tmp < 3:
-        print(f'{Fmt.RED}(common) `web_polling_interval` forced to minimum 2 seconds.{Fmt.END}')
-    elif tmp > 30:
-        print(f'{Fmt.RED}(common) `web_polling_interval` forced to maximun 10 seconds.{Fmt.END}')
-    config["refresh"]["web_polling_interval"] = min(max(2, tmp), 10)
+        print(f'(devcontrol) ERROR processing {CFGPATH}: {str(e)}')
 
     return config
 
@@ -285,6 +253,89 @@ def status_dump_to_disk():
     else:
         print(f'{Fmt.GRAY}(common) dumping status to disk{Fmt.END}')
         return True
+
+
+def is_integer(string):
+    try:
+        int(string)
+        return True
+    except:
+        return False
+
+
+def get_now_iso():
+    """ ISO with (Z)ulu for Javascript: 2026-03-10T13:14:15Z
+    """
+    now = datetime.now(timezone.utc)
+    return now.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+
+def clamp(n, minn=0, maxn=10):
+    return max(minn, min(n, maxn))
+
+
+def do_log(txt):
+    with open(LOGPATH, 'a') as f:
+        f.write(f'{get_now_iso()}; {txt}\n')
+
+
+def get_zname_scenes(zname):
+    """ get_zname_scenes('salon_libreria')
+        Out[3]: [{'id': 0, 'name': 'off'}, {'id': 1, 'name': 'on'}]
+    """
+
+    def group_scenes(group):
+        return group.get('scenes', [])
+
+
+    def device_scenes(device):
+        """ this is more complex than group scenes
+        """
+        scenes = []
+
+        try:
+            for k, v in device.get('endpoints', {}).items():
+                tmp = v.get('scenes')
+                if tmp:
+                    scenes = tmp
+                    break
+
+        except Exception as e:
+            print(f'{Fmt.RED}(common.get_zname_scenes) ERROR: {e}{Fmt.END}')
+
+        return scenes
+
+
+    scenes = []
+
+    if zigbees.z.is_group(zname):
+        z_found = next((x for x in zigbees.z.GROUPS  if x['friendly_name'] == zname), None)
+        if z_found:
+            scenes = group_scenes(z_found)
+
+    else:
+        z_found = next((x for x in zigbees.z.DEVICES if x['friendly_name'] == zname), None)
+        if z_found:
+            scenes = device_scenes(z_found)
+
+    return scenes
+
+
+def get_section(section):
+    """ This is for web clients. We only allow to get config data
+        for devices, scripts or the refresh.web_polling_interval
+    """
+
+    res = {}
+
+    if section in ['devices', 'scripts', 'status_daemons']:
+        res = CONFIG.get(section, {})
+
+    elif section == 'refresh':
+        # web frontend resfres interval
+        res['web_polling_interval'] = CONFIG.get('refresh').get('web_polling_interval', 3)
+
+    return res
 
 
 def status_refresh_all():
