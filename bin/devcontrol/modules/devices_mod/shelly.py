@@ -42,14 +42,11 @@ def cmd_to_plug(host, plug_cmd, delay=0, verbose=False):
             if so you may want to thread this function call.
         """
 
+        timeout = COMMS_SHELLY.get('timeout', 1)
+
         sleep(delay)
 
         ans = 'no answer'
-
-        if COMMS["timeout"]:
-            timeout = COMMS["timeout"]
-        else:
-            timeout = 1
 
         try:
             response = requests.get(http_command, auth=HTTPDigestAuth(u, p), timeout=timeout)
@@ -83,10 +80,10 @@ def cmd_to_plug(host, plug_cmd, delay=0, verbose=False):
         return ans
 
 
-    COMMS = cm.CONFIG["comms"]["shelly"]
+    COMMS_SHELLY = cm.CONFIG["comms"]["shelly"]
 
-    u = 'admin'
-    p = COMMS["pass"]
+    u = COMMS_SHELLY.get('user', 'admin')
+    p = COMMS_SHELLY.get('pass', '')
 
     http_command = f'http://{host}/{plug_cmd}'
 
