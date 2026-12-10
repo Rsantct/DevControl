@@ -1,6 +1,6 @@
 # Requirements
 
-## A SoC computer
+## A 24x7 SoC computer
 
 Like Raspberry Pi, any model attached to your Wifi or Eth
 
@@ -16,6 +16,10 @@ For installing packages requiring `sudo` , use instead a regular sudoer like `pi
 
 ## Software packages
 
+### Wake On LAN for PC's
+
+    sudo apt install wakeonlan net-tools
+
 ### Zigbee devices
 
 If you plan to use Zigbee devices (recommended) you'll need:
@@ -23,19 +27,19 @@ If you plan to use Zigbee devices (recommended) you'll need:
 - a **Zigbee USB adapter**, for example SONOFF Zigbee USB Dongle Plus (ZBDongle-E)
 - **https://www.zigbee2mqtt.io**
 
-## WiFi devices
+### WiFi devices
 
 We cover here Shelly. No extra software is needed.
 
-### Python 3
+### Python backend
 
-In a recent version.
+You'll need a recent version of Python 3.
 
 Modules needed:
 
     sudo apt install python3-yaml python3-crontab python3-requests python3-paho-mqtt
 
-### Node.js
+### Node.js (web server)
 
 The web server needs Node.js
 
