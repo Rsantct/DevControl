@@ -80,13 +80,13 @@ if __name__ == "__main__":
 
     # Loading configured machines
     try:
-        with open(f'{MY_DIR}/devcontrol/config.yml', 'r') as f:
+        with open(f'{MY_DIR}/config.yml', 'r') as f:
             CONFIG = yaml.safe_load(f)
             addr = CONFIG["server_addr"]
             port = CONFIG["server_port"]
     except Exception as e:
         print(f'(devcontrol) UNABLE to read config.yml: {e}')
-        sys.exit()
+        exit()
 
     # Optional -v for verbose printing out (debug)
     if '-v' in sys.argv:
