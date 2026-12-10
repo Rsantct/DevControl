@@ -1,6 +1,6 @@
 # Requirements
 
-## A SoC computer
+## A 24x7 SoC computer
 
 Like Raspberry Pi, any model attached to your Wifi or Eth
 
@@ -16,15 +16,30 @@ For installing packages requiring `sudo` , use instead a regular sudoer like `pi
 
 ## Software packages
 
-### Python 3
+### Wake On LAN for PC's
 
-In a recent version.
+    sudo apt install wakeonlan net-tools
+
+### Zigbee devices
+
+If you plan to use Zigbee devices (recommended) you'll need:
+
+- a **Zigbee USB adapter**, for example SONOFF Zigbee USB Dongle Plus (ZBDongle-E)
+- **https://www.zigbee2mqtt.io**
+
+### WiFi devices
+
+We cover here Shelly. No extra software is needed.
+
+### Python backend
+
+You'll need a recent version of Python 3.
 
 Modules needed:
 
     sudo apt install python3-yaml python3-crontab python3-requests python3-paho-mqtt
 
-### Node.js
+### Node.js (web server)
 
 The web server needs Node.js
 
@@ -69,55 +84,25 @@ Run in a terminal:
 
 ## The DevControl backend service
 
-Prepare the Systemd unit file:
+Edit a Systemd unit file by using the provided one at **`doc/systemd/devcontrol.service`**
 
     sudo nano /etc/systemd/system/devcontrol.service
 
-```
-[Unit]
-Description=Servidor TCP DevControl
-After=network.target zigbee2mqtt.service
-
-[Service]
-# Run as specific user
-User=shome
-Group=shome
-
-WorkingDirectory=/home/shome/bin/
-
-# Use absolute path
-# In case of virtual env, use something like /home/username/.env/bin/python3
-ExecStart=/usr/bin/python3 /home/shome/bin/devcontrol_srv.py
-
-# Restart if failure
-Restart=always
-RestartSec=10
-
-# Capture stdout, stderr and errors to journalctrl
-#StandardOutput=journal
-#StandardError=journal
-# Capture only errors:
-StandardOutput=null
-StandardError=inherit
-
-[Install]
-# regular multiuser usage
-WantedBy=multi-user.target
-```
 
 Reload Systemd in order to know about the new service:
 
-`sudo systemctl daemon-reload`
+    sudo systemctl daemon-reload
 
 Enable on system startup
 
-`sudo systemctl enable devcontrol.service`
+    sudo systemctl enable devcontrol.service
 
 Start now:
 
-`sudo systemctl start devcontrol.service`
+    sudo systemctl start devcontrol.service`
 
 Check:
+
 ```
 sudo systemctl status devcontrol.service
 ● devcontrol.service - Servidor TCP DevControl
@@ -133,38 +118,21 @@ Feb 06 23:19:30 rpi3clac systemd[1]: Started devcontrol.service - Servidor TCP D
 ```
 
 
-
 ## The DevControl web service
 
 The web server will run as a user Systemd service
 
-`sudo nano /etc/systemd/system/devcontrol-web.service`
+Edit a Systemd unit file by using the provided one at **`doc/systemd/devcontrol-web.service`**
 
 
-    [Unit]
-    Description=Servidor WEB DevControl con Node.js
-    After=network-online.target
-    Wants=network-online.target
-    
-    [Service]
-    User=shome
-    Group=shome
-    WorkingDirectory=/home/shome/bin/devcontrol/web
-    ExecStart=/usr/bin/node /home/shome/bin/devcontrol/web/web-server.js
-    Restart=always
-    RestartSec=5
-    StandardOutput=inherit
-    StandardError=inherit
-    
-    [Install]
-    WantedBy=multi-user.target
-    
+    sudo nano /etc/systemd/system/devcontrol-web.service
 
-```
-sudo systemctl daemon-reload
-sudo systemctl enable devcontrol-web.service
-sudo systemctl start devcontrol-web.service
-```
+Reload Systemd in order to know about the new service:
+
+    sudo systemctl daemon-reload
+    sudo systemctl enable devcontrol-web.service
+    sudo systemctl start devcontrol-web.service
+
 To check:
 
     sudo systemctl status devcontrol-web.service
