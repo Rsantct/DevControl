@@ -1,0 +1,33 @@
+# (i) This assumes it is installed in /home/shome
+#      otherwise, adjust the username.
+
+[Unit]
+Description=Servidor TCP DevControl
+After=network.target zigbee2mqtt.service
+
+[Service]
+# Ejecutar como el usuario específico
+User=shome
+Group=shome
+
+# Directorio de trabajo (donde reside el script)
+WorkingDirectory=/home/shome/bin/devcontrol/
+
+# Comando para iniciar el script. 
+# Se recomienda usar la ruta absoluta al intérprete de Python.
+# En caso de un entorno virtual poner algo como /home/shome/venv/bin/python
+ExecStart=/usr/bin/python3 /home/shome/bin/devcontrol/devcontrol_srv.py
+
+# Reiniciar automáticamente si el script falla
+Restart=always
+RestartSec=10
+
+# Captura la salida estándar y de errores en el log del sistema
+#StandardOutput=journal
+#StandardError=journal
+# no imprimir constantantemente, pero los errores seguirán en journalctrl:
+StandardOutput=null
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target
