@@ -1,0 +1,20 @@
+# (i) This assumes it is installed in /home/shome
+#      otherwise, adjust the username.
+
+[Unit]
+Description=Servidor WEB DevControl con Node.js
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=shome
+Group=shome
+WorkingDirectory=/home/shome/bin/devcontrol/web
+ExecStart=/usr/bin/node /home/shome/bin/devcontrol/web/web-server.js
+Restart=always
+RestartSec=5
+StandardOutput=inherit
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target
