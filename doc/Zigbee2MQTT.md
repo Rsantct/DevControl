@@ -3,7 +3,7 @@
 En ocasiones el servicio **`zigbee2mqtt`** puede quedar congelado o fallar la comunicación con algunos devices, para reiniciarlo disponemos de un botón en la página web de control.
 
 
-## Ajustes
+## Ajustar permisos
 
 El comando `systemctl restart zigbee2mqtt.service` necesita permisos **sudo**. Para poder ejecutarlo sin necesidad de proporcionar una contraseña de forma intractiva debemos preparar permisos especiales para el usuario `/home/shome`
 
@@ -22,7 +22,7 @@ Comprobar:
 
 Debe mostrar OK
 
-Comprobar que podemos reiniciar el servicio desde una nueva sesión de terminal:
+Comprobar que, aunque el usuario `shome` no sea _sudoer_, podemos reiniciar el servicio desde una nueva sesión de terminal:
 
     shome@rpi3clac:~ $ sudo -n /usr/bin/systemctl restart zigbee2mqtt.service
     shome@rpi3clac:~ $ systemctl status zigbee2mqtt.service 
