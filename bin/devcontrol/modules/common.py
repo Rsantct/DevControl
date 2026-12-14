@@ -66,7 +66,7 @@ def init():
     STATUS = { 'wol': {}, 'plugs': {}, 'scripts': {}, 'zigbees': {}, 'status_daemons': {} }
 
 
-def restart_zigbee2mqtt() -> tuple[bool, int, str]:
+def zigbee2mqtt_restart() -> tuple[bool, int, str]:
     """ Auxiliar para reiniciar el bridge Zegbee2MQTT en caso de
         comportamiento anormal.
 
@@ -330,7 +330,7 @@ def get_now_iso():
     """ ISO with (Z)ulu for Javascript: 2026-03-10T13:14:15Z
     """
     tmp = datetime.now(timezone.utc)
-    return tmp.time.strftime('%Y-%m-%dT%H:%M:%SZ')
+    return tmp.strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
 def clamp(n, minn=0, maxn=10):
