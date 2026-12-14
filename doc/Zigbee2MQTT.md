@@ -12,6 +12,7 @@ Desde una sesión sudo ejecutar lo siguiente:
     sudo visudo -f /etc/sudoers.d/zigbee2mqtt
     
         shome ALL=(root) NOPASSWD: /usr/bin/systemctl restart zigbee2mqtt.service
+        shome ALL=(root) NOPASSWD: /usr/bin/systemctl restart devcontrol.service
     
     sudo chown root:root /etc/sudoers.d/zigbee2mqtt
     sudo chmod 0440 /etc/sudoers.d/zigbee2mqtt
