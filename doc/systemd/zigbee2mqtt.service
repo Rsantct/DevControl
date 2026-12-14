@@ -1,0 +1,20 @@
+[Unit]
+Description=servicio zigbee2mqtt
+After=network.target mosquitto.service
+
+[Service]
+Environment=NODE_ENV=production
+# Ajusta el usuario si es distinto a 'shome'
+User=shome
+Group=shome
+WorkingDirectory=/home/shome/zigbee2mqtt
+# Usamos el comando directo de node para mayor estabilidad
+ExecStart=/usr/bin/node index.js
+Restart=always
+RestartSec=10s
+# no imprimir constantantemente, pero los errores seguirán en journalctrl:
+StandardOutput=null
+StandardError=inherit
+
+[Install]
+WantedBy=multi-user.target
