@@ -90,6 +90,8 @@ def do( cmd_phrase ):
         OR
             get_status
         OR
+            z2mqtt_restart
+        OR
             hello
     """
 
@@ -125,6 +127,10 @@ def do( cmd_phrase ):
 
         elif prefix == 'get_status':
             result = cm.STATUS
+
+        elif prefix == 'z2mqtt_restart':
+            tmp = cm.zigbee2mqtt_restart()  # (bool, code, description)
+            result = tmp[2]
 
         elif 'target' in args.keys():
 
