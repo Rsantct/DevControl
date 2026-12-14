@@ -9,7 +9,7 @@ En ocasiones el servicio **`zigbee2mqtt`** puede quedar congelado o fallar la co
 
 ## Ajustar permisos
 
-Los comandos `systemctl restart xxxxxx.service` necesitan permisos **sudo**. Para poder ejecutarlos sin necesidad de proporcionar una contraseña de forma intractiva debemos preparar permisos especiales para el usuario `/home/shome`
+Los comandos `systemctl restart xxxxxx.service` necesitan permisos **sudo**. Para poder ejecutarlos sin necesidad de proporcionar una contraseña de forma interactiva debemos preparar permisos especiales para el usuario `/home/shome`
 
 Desde una sesión sudo ejecutar lo siguiente:
 
