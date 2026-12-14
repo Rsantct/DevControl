@@ -24,8 +24,9 @@ For installing packages requiring `sudo` , use instead a regular sudoer like `pi
 
 If you plan to use Zigbee devices (recommended) you'll need:
 
-- a **Zigbee USB adapter**, for example SONOFF Zigbee USB Dongle Plus (ZBDongle-E)
-- **https://www.zigbee2mqtt.io**
+- A **Zigbee USB adapter**, for example SONOFF Zigbee USB Dongle Plus (ZBDongle-E)
+- A zigbee2MQTT bridge **https://www.zigbee2mqtt.io**
+- See permissions details in **`Zigbee2MQTT.md`**
 
 ### WiFi devices
 
