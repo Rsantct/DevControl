@@ -67,11 +67,14 @@ def init():
 
 
 def restart_zigbee2mqtt() -> tuple[bool, int, str]:
-    """ La bandera -n (--non-interactive) en sudo garantiza que,
+    """ Auxiliar para reiniciar el bridge Zegbee2MQTT en caso de
+        comportamiento anormal.
+
+        La bandera -n (--non-interactive) en sudo garantiza que,
         si faltara permiso o hubiera un error de configuración,
         falle de inmediato en vez de quedarse esperando una contraseña en stdin.
 
-        devuelve (tupla):
+        devuelve una tupla:
             resultado (bool)
             código del resultado (int)
                 409     reinicio en curso
