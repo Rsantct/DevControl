@@ -94,11 +94,11 @@ def zigbee2mqtt_restart() -> tuple[bool, int, str]:
     try:
         now = time.monotonic()
         elapsed = now - _last_zigbee2mqtt_restart_ts
+
         if _last_zigbee2mqtt_restart_ts > 0 and elapsed < z2mqtt_cooldown_secs:
             remaining = int(z2mqtt_cooldown_secs - elapsed) + 1
             return (
-                False,
-                429,
+                False, 429,
                 f"Reinicio reciente; espera {remaining} s antes de volver a intentarlo.",
             )
 
@@ -109,16 +109,26 @@ def zigbee2mqtt_restart() -> tuple[bool, int, str]:
             timeout=30,
             check=False,
         )
+
         _last_zigbee2mqtt_restart_ts = time.monotonic()
 
         if result.returncode == 0:
-            return True, 200, "Servicio zigbee2mqtt reiniciado correctamente."
+            return (
+                True, 200,
+                "Servicio zigbee2mqtt reiniciado correctamente."
+            )
 
         err = (result.stderr or result.stdout).strip()
-        return False, 500, f"Error al reiniciar zigbee2mqtt: {err}"
+        return (
+            False, 500,
+            f"Error al reiniciar zigbee2mqtt: {err}"
+        )
 
     except subprocess.TimeoutExpired:
-        return False, 504, "Tiempo de espera agotado al reiniciar zigbee2mqtt.service."
+        return (
+            False, 504,
+            "Tiempo de espera agotado al reiniciar zigbee2mqtt.service."
+        )
 
     finally:
         _z2mqtt_lock.release()
