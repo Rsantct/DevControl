@@ -129,6 +129,7 @@ export async function try_connection() {
 export function display_warning_and_hide_sections(yes=false, msg=null, isTimeout=false){
 
     const warningDiv = document.getElementById("div_warnings");
+    const warningTd  = document.getElementById("td_warning_msg");
 
     // Recopila todos los id de los divs del body
     let div_ids = Array.from(document.body.querySelectorAll("div[id]"), (div) => div.id);
@@ -145,14 +146,14 @@ export function display_warning_and_hide_sections(yes=false, msg=null, isTimeout
 
         if (isTimeout) {
             warningDiv.classList.add('warning_timeout');
-            warningDiv.innerHTML = `⚠️ <b>Timeout:</b> time out ...`;
+            warningTd.innerHTML = `⚠️ <b>Timeout:</b> time out ...`;
 
         } else {
 
             if ( msg ){
-                warningDiv.innerHTML = `<b>Error:</b> ${msg}`;
+                warningTd.innerHTML = `<b>Error:</b> ${msg}`;
             } else {
-                warningDiv.innerHTML = `❌ <b>Error:</b> no response from backend`;
+                warningTd.innerHTML = `❌ <b>Error:</b> no response from backend`;
             }
         }
 
@@ -313,3 +314,12 @@ export async function make_buttons(type_of_items, items, btn_handler){
     }
 }
 
+
+export async function z2mqtt_restart(){
+
+    if ( confirm('Seguro que quieres REINICAR el servicio Zigbee2MQTT?') ){
+        const tmp = await send_cmd("z2mqtt_restart");
+        console.log(1111, typeof tmp, tmp);
+        alert(tmp);
+    }
+}
