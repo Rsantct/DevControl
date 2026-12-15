@@ -22,7 +22,6 @@ var SCRIPTS    = {};
 var ST_DAEMONS = {};
 var UI_INITIALIZED = false;
 
-
 // Prompt message when switching on a Zigbee:
 const zigbee_on_msg_EN =`
 Brightness:  1...10
@@ -434,6 +433,12 @@ async function do_refresh() {
 
 // --- MAIN ---
 
+function prepara_botones(){
+
+    document.getElementById("but_z2mqtt_restart")?.addEventListener("click", mc.z2mqtt_restart);
+}
+
+
 async function startApp() {
 
     const isConnected = await mc.try_connection();
@@ -578,5 +583,7 @@ function startPolling() {
         setTimeout(pulse, REFRESH_INTERVAL * 1000);
     })();
 }
+
+prepara_botones();
 
 startApp();
