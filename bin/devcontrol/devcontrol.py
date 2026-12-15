@@ -178,7 +178,10 @@ def do( cmd_phrase ):
     else:
         cm.do_log(f'{cmd_phrase}; {result}')
 
-    return json.dumps(result, indent=2)
+    if type(result) == str:
+        return result
+    else:
+        return json.dumps(result, indent=2)
 
 
 # Things to do first
