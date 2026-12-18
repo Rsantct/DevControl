@@ -7,11 +7,9 @@
 """
     A backend server for the DevControl project
 
-    Usage:   devcontrol.py [-v | stop]
+    Usage:      devcontrol.py [--verbose | stop]
 
-    -v    :    verbose debug info printout
-    stop  :    self kill the server
-
+                stop    self kill the server
 """
 
 import socket
@@ -19,6 +17,7 @@ import sys
 import os
 import yaml
 from subprocess import Popen
+from modules import services
 
 MY_DIR = os.path.dirname(__file__)
 
@@ -62,8 +61,14 @@ def run_server(host, port, verbose=False):
             cmd = con.recv(1024).decode()
             if verbose:
                 print( f'(devcontrol) Rx: {cmd.strip()}' )
-            # PROCESSING the command through by the plugged MODULE:
-            result = MODULE.do( cmd.strip() )
+
+            if cmd.strip() == 'backend_restart':
+                # SPECIAL command backend_restart
+                result = services.backend_restart()
+            else:
+                # NORMAL PROCESSING of the command through by the plugged MODULE:
+                result = MODULE.do( cmd.strip() )
+
             # Sending back the command processing result:
             con.sendall( result.encode() )
             if verbose:
@@ -72,8 +77,14 @@ def run_server(host, port, verbose=False):
 
 if __name__ == "__main__":
 
+    verbose = False
+
     # command line
     for opc in sys.argv[1:]:
+
+        if '-v' in opc:
+            verbose = True
+
         if opc == 'stop':
             Popen( ['pkill', '-f', '-KILL', 'devcontrol.py start'] )
             sys.exit()
@@ -88,11 +99,6 @@ if __name__ == "__main__":
         print(f'(devcontrol) UNABLE to read config.yml: {e}')
         exit()
 
-    # Optional -v for verbose printing out (debug)
-    if '-v' in sys.argv:
-        verbose = True
-    else:
-        verbose = False
 
     # Adding the path where to look for importing the service module
     sys.path.append( f'{MY_DIR}/devcontrol' )
