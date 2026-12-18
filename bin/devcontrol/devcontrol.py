@@ -129,7 +129,7 @@ def do( cmd_phrase ):
             result = cm.STATUS
 
         elif prefix == 'z2mqtt_restart':
-            tmp = cm.zigbee2mqtt_restart()  # (bool, code, description)
+            tmp = cm.srv.zigbee2mqtt_restart()  # (bool, code, description)
             result = tmp[2]
 
         elif 'target' in args.keys():
