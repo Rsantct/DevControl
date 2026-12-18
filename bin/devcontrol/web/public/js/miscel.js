@@ -315,11 +315,33 @@ export async function make_buttons(type_of_items, items, btn_handler){
 }
 
 
+export async function tools_toggle(){
+
+    const curr = document.getElementById("but_backend_restart").style.display;
+
+    if (curr=='none'){
+        document.getElementById("but_backend_restart").style.display = 'inline-block';
+        document.getElementById("but_z2mqtt_restart").style.display = 'inline-block';
+    }else{
+        document.getElementById("but_backend_restart").style.display = 'none';
+        document.getElementById("but_z2mqtt_restart").style.display = 'none';
+    }
+}
+
+
 export async function z2mqtt_restart(){
 
     if ( confirm('Seguro que quieres REINICAR el servicio Zigbee2MQTT?') ){
         const tmp = await send_cmd("z2mqtt_restart");
-        console.log(1111, typeof tmp, tmp);
+        alert(tmp);
+    }
+}
+
+
+export async function backend_restart(){
+
+    if ( confirm('Seguro que quieres REINICAR el BACKEND?') ){
+        const tmp = await send_cmd("backend_restart");
         alert(tmp);
     }
 }
