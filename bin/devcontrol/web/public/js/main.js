@@ -435,7 +435,9 @@ async function do_refresh() {
 
 function prepara_botones(){
 
-    document.getElementById("but_z2mqtt_restart")?.addEventListener("click", mc.z2mqtt_restart);
+    document.getElementById("but_tools_toggle").   addEventListener("click", mc.tools_toggle);
+    document.getElementById("but_backend_restart").addEventListener("click", mc.backend_restart);
+    document.getElementById("but_z2mqtt_restart"). addEventListener("click", mc.z2mqtt_restart);
 }
 
 
