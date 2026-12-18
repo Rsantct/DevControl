@@ -13,9 +13,8 @@ const os = require('os');
 
 const app = express();
 var   WEB_PORT = 8085;
-const BACKEND_TIMEOUT = 500
 
-const CONFIG_PATH = path.join(os.homedir(), 'bin/devcontrol/devcontrol.yml');
+const CONFIG_PATH = path.join(os.homedir(), 'bin/devcontrol/config.yml');
 var   CONFIG = {}
 
 // Load config yaml
@@ -30,6 +29,7 @@ try {
     return null;
 }
 
+const BACKEND_TIMEOUT = CONFIG.web_backend_timeout || 5000;
 
 // Command line option '-v' VERBOSE
 let verbose     = false;
@@ -42,34 +42,44 @@ process.argv.slice(2).forEach(opt => {
 
 
 // tcp bridge (promised to use async/await)
-function systemSocket(cmd) {
-
+function systemSocket(cmd, timeoutMs = BACKEND_TIMEOUT) {
     return new Promise((resolve, reject) => {
-
         const client = new net.Socket();
-        let response = '';
+        const chunks = [];
+        let settled = false;
 
-        client.setTimeout(BACKEND_TIMEOUT);
+        const finish = (err, data) => {
+            if (settled) return;
+            settled = true;
+            client.destroy();
+            if (err) reject(err);
+            else resolve(data);
+        };
+
+        client.setTimeout(timeoutMs);
 
         client.connect(CONFIG.server_port, CONFIG.server_addr, () => {
             client.write(cmd);
         });
 
         client.on('data', (data) => {
-            response += data.toString();
+            chunks.push(data);
         });
 
-        client.on('end', () => resolve(response));
+        client.on('end', () => {
+            finish(null, Buffer.concat(chunks).toString('utf8'));
+        });
 
-        client.on('error', (err) => reject(err.message));
+        client.on('error', (err) => {
+            finish(new Error(err.message));
+        });
 
         client.on('timeout', () => {
-            client.destroy();
-            // we return whatever we have up to the timeout
-            resolve(response);
+            finish(new Error(`Timeout (${timeoutMs} ms) esperando a devcontrol`));
         });
     });
 }
+
 
 // Static files are found in the 'public/' folder
 app.use(express.static('public'));
@@ -99,9 +109,14 @@ app.post('/api/command', async (req, res) => {
         } catch {
             res.send(result);
         }
+
     } catch (error) {
-        console.log(error);
-        res.status(500).json({ error: "backend error" });
+        console.error(error.message);
+        const isTimeout = error.message.toLowerCase().includes('timeout');
+        res.status(isTimeout ? 504 : 500).json({
+            error: isTimeout ? 'backend timeout' : 'backend error',
+            detail: error.message
+        });
     }
 });
 
