@@ -9,7 +9,6 @@
 
 import  sys
 import  os
-import  subprocess
 from    pathlib     import Path
 import  threading
 import  yaml
@@ -17,6 +16,7 @@ import  json
 import  time
 from    datetime    import datetime, timezone
 
+import  services    as srv
 from    fmt         import Fmt
 import  wol
 import  plugs
@@ -33,12 +33,8 @@ CFGPATH     = Path(__file__).resolve().parent.parent / "config.yml"
 STATUSPATH  = f'{_MY_DIR}/../.status'
 CONFIG      = {}
 
-
-_z2mqtt_lock = threading.Lock()
-z2mqtt_cooldown_secs = 25.0
-_last_zigbee2mqtt_restart_ts = 0.0
-
 _cfg_lock = threading.Lock()
+
 
 def init():
     """ You must call this from the main program after import common,
@@ -64,74 +60,6 @@ def init():
     print(f'{Fmt.BLUE}{ json.dumps(CONFIG, indent=2) }\n{Fmt.END}')
 
     STATUS = { 'wol': {}, 'plugs': {}, 'scripts': {}, 'zigbees': {}, 'status_daemons': {} }
-
-
-def zigbee2mqtt_restart() -> tuple[bool, int, str]:
-    """ Auxiliar para reiniciar el bridge Zegbee2MQTT en caso de
-        comportamiento anormal.
-
-        La bandera -n (--non-interactive) en sudo garantiza que,
-        si faltara permiso o hubiera un error de configuración,
-        falle de inmediato en vez de quedarse esperando una contraseña en stdin.
-
-        devuelve una tupla:
-            resultado (bool)
-            código del resultado (int)
-                409     reinicio en curso
-                200     reinicio ordenando
-                429     reinicio reciente, esperar
-                500     error
-                540     tiempo de espera agotado
-            descriptivo (str)
-
-    """
-
-    global _last_zigbee2mqtt_restart_ts
-
-    if not _z2mqtt_lock.acquire(blocking=False):
-        return False, "Ya hay un reinicio de zigbee2mqtt en curso.", 409
-
-    try:
-        now = time.monotonic()
-        elapsed = now - _last_zigbee2mqtt_restart_ts
-
-        if _last_zigbee2mqtt_restart_ts > 0 and elapsed < z2mqtt_cooldown_secs:
-            remaining = int(z2mqtt_cooldown_secs - elapsed) + 1
-            return (
-                False, 429,
-                f"Reinicio reciente; espera {remaining} s antes de volver a intentarlo.",
-            )
-
-        result = subprocess.run(
-            ["/usr/bin/sudo", "-n", "/usr/bin/systemctl", "restart", "zigbee2mqtt.service"],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
-
-        _last_zigbee2mqtt_restart_ts = time.monotonic()
-
-        if result.returncode == 0:
-            return (
-                True, 200,
-                "Servicio zigbee2mqtt reiniciado correctamente."
-            )
-
-        err = (result.stderr or result.stdout).strip()
-        return (
-            False, 500,
-            f"Error al reiniciar zigbee2mqtt: {err}"
-        )
-
-    except subprocess.TimeoutExpired:
-        return (
-            False, 504,
-            "Tiempo de espera agotado al reiniciar zigbee2mqtt.service."
-        )
-
-    finally:
-        _z2mqtt_lock.release()
 
 
 def config_update_loop(period=5):
