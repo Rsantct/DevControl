@@ -53,7 +53,7 @@ devices:
             # Set `override` to remove the existing device schedule or `extend` to keep it
             schedule_mode:      override
             schedule:
-            #                   CRON timespec has 6 fields, example:
+            #                   Sheely-cron timespec has 6 fields, example:
             #                   sec min hou dom mon  dow
             #                   30  00  00   *   *   0,1,2,3,4,5,6
                 switch_off:     00  10  02   *   *   *
