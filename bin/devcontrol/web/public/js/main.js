@@ -436,8 +436,8 @@ async function do_refresh() {
 function prepara_botones(){
 
     document.getElementById("but_tools_toggle").   addEventListener("click", mc.tools_toggle);
-    document.getElementById("but_backend_restart").addEventListener("click", mc.backend_restart);
-    document.getElementById("but_z2mqtt_restart"). addEventListener("click", mc.z2mqtt_restart);
+    document.getElementById("but_backend_restart").addEventListener("click", backend_restart);
+    document.getElementById("but_z2mqtt_restart"). addEventListener("click", z2mqtt_restart);
 }
 
 
@@ -585,6 +585,25 @@ function startPolling() {
         setTimeout(pulse, REFRESH_INTERVAL * 1000);
     })();
 }
+
+
+async function z2mqtt_restart(){
+
+    if ( confirm('Seguro que quieres REINICAR el servicio Zigbee2MQTT?') ){
+        const tmp = await mc.send_cmd("z2mqtt_restart");
+        alert(tmp);
+    }
+}
+
+
+async function backend_restart(){
+
+    if ( confirm('Seguro que quieres REINICAR el BACKEND?') ){
+        const tmp = await mc.send_cmd("backend_restart");
+        alert(tmp);
+    }
+}
+
 
 prepara_botones();
 
