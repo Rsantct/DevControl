@@ -440,6 +440,9 @@ def dump_zigbees_schedule_to_crontab(simulate=True):
 
         for sch_name, sch_slice in schedules.items():
 
+            if not sch_slice:
+                continue
+
             # Keep only one space and remove 0-padding so we can compare within crontab.
             # example:  00    01  *   *   *     --->    00 01 * * *
             sch_slice = ' '.join(sch_slice.split())
