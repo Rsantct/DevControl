@@ -327,21 +327,3 @@ export async function tools_toggle(){
         document.getElementById("but_z2mqtt_restart").style.display = 'none';
     }
 }
-
-
-export async function z2mqtt_restart(){
-
-    if ( confirm('Seguro que quieres REINICAR el servicio Zigbee2MQTT?') ){
-        const tmp = await send_cmd("z2mqtt_restart");
-        alert(tmp);
-    }
-}
-
-
-export async function backend_restart(){
-
-    if ( confirm('Seguro que quieres REINICAR el BACKEND?') ){
-        const tmp = await send_cmd("backend_restart");
-        alert(tmp);
-    }
-}
